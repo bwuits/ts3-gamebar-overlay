@@ -1,6 +1,7 @@
 #include "overlay_win.h"
 
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 
@@ -24,7 +25,14 @@ constexpr wchar_t kWindowClassName[] = L"TS3GameBarOverlayClass";
 constexpr wchar_t kWindowTitle[] = L"TS3 Game Bar Overlay";
 constexpr UINT kMsgSpeakersUpdated = WM_APP + 1;
 constexpr UINT kMsgConfigUpdated = WM_APP + 2;
+constexpr UINT_PTR kTimerAutoHide = 1;
 constexpr COLORREF kColorKey = RGB(0, 0, 1);
+
+uint64_t SteadyNowMs() {
+    using namespace std::chrono;
+    return static_cast<uint64_t>(
+        duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
 
 COLORREF ToColorRef(uint32_t argb) {
     const BYTE r = static_cast<BYTE>((argb >> 16) & 0xFF);
@@ -246,6 +254,32 @@ struct OverlayWindow::Impl {
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
             return 0;
+        case WM_TIMER:
+            if (self && wParam == kTimerAutoHide) {
+                bool changed = false;
+                size_t count = 0;
+                {
+                    std::lock_guard<std::mutex> lock(self->mutex);
+                    if (self->config.autoHideInactive && !self->speakers.empty()) {
+                        const uint64_t now = SteadyNowMs();
+                        const uint64_t timeout = self->config.inactiveTimeoutMs;
+                        for (auto it = self->speakers.begin(); it != self->speakers.end();) {
+                            if (now > it->lastUpdatedMs && (now - it->lastUpdatedMs) > timeout) {
+                                it = self->speakers.erase(it);
+                                changed = true;
+                            } else {
+                                ++it;
+                            }
+                        }
+                    }
+                    count = self->speakers.size();
+                }
+                if (changed) {
+                    self->ResizeToContent(count);
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+            }
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hwnd, &ps);
@@ -260,6 +294,7 @@ struct OverlayWindow::Impl {
         case WM_ERASEBKGND:
             return 1;
         case WM_DESTROY:
+            KillTimer(hwnd, kTimerAutoHide);
             PostQuitMessage(0);
             return 0;
         default:
@@ -310,6 +345,7 @@ struct OverlayWindow::Impl {
         DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &disableTransitions, sizeof(disableTransitions));
 
         ResizeToContent(0);
+        SetTimer(hwnd, kTimerAutoHide, 250, nullptr);
 
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

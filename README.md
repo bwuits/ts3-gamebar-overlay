@@ -1,6 +1,11 @@
 # TS3 Game Bar Overlay
 
-A lightweight **C++ / Windows API** overlay plugin for **TeamSpeak 3** designed to work seamlessly alongside **Windows Game Bar (`Win+G`)**. It displays active speakers and color-coded **whisper notifications** on a minimal, click-through, always-on-top panel without stealing game focus.
+[![Build Windows Plugin](https://github.com/bwuits/ts3-gamebar-overlay/actions/workflows/build.yml/badge.svg)](https://github.com/bwuits/ts3-gamebar-overlay/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+A lightweight **open-source C++ / Windows API** overlay plugin for **TeamSpeak 3** designed to work seamlessly alongside **Windows Game Bar (`Win+G`)**. It displays active speakers and color-coded **whisper notifications** on a minimal, click-through, always-on-top panel without stealing game focus.
+
+> **Status — Open Source / Untested:** This repository currently provides the **open-source C++ plugin source code** under the MIT License. It has **not yet been runtime-tested** on a live Windows machine with TeamSpeak 3 Client. Known limitation: until the official TeamSpeak 3 SDK `getClientVariableAsString` callback is wired up, speakers may initially appear as `Client #<id>` until a display-name change event fires. Pre-built artifacts (when CI succeeds) can be downloaded from the **Actions** tab.
 
 ---
 
